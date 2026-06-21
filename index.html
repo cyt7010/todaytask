@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>오늘할일관리</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: 'Noto Sans KR', sans-serif;
+  background: linear-gradient(135deg, #f0f4f8 0%, #e8edf5 100%);
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+@keyframes blink-alarm {
+  0% { background: #fff; box-shadow: 0 0 0 rgba(58,110,232,0); }
+  100% { background: #dbe6ff; box-shadow: 0 0 24px rgba(58,110,232,0.45); }
+}
+@keyframes save-flash {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+@keyframes arrow-flow {
+  0% { stroke-dashoffset: 20; }
+  100% { stroke-dashoffset: 0; }
+}
+
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #c8cdd6; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #a0a8b6; }
+
+/* Header */
+.header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 24px;
+  background: rgba(255,255,255,0.9);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid #e0e4ea;
+  flex-shrink: 0; z-index: 10;
+}
+.header-left { display: flex; align-items: center; gap: 10px; }
+.header-left h1 { font-size: 20px; font-weight: 700; color: #1a1a2e; letter-spacing: -0.02em; }
+.header-left .sub { font-size: 13px; color: #8e95a3; }
+.header-right { display: flex; align-items: center; gap: 8px; }
+
+.btn-icon {
+  width: 34px; height: 34px; border-radius: 8px;
+  border: 1.5px solid #e0e4ea; background: #fff;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: all 0.12s;
+}
+.btn-icon:hover { background: #f0f4ff; border-color: #3a6ee8; }
+.btn-icon:active { transform: scale(0.95); }
+
+.btn-save {
+  height: 36px; padding: 0 20px; border-radius: 8px;
+  border: none; background: #3a6ee8; color: #fff;
+  font-size: 14px; font-weight: 600; cursor: pointer;
+  display: flex; align-items: center; gap: 6px;
+  font-family: 'Noto Sans KR', sans-serif;
+  transition: all 0.15s;
+}
+.btn-save:hover { background: #2d5bd0; }
+.btn-save:active { transform: scale(0.97); }
+.btn-save.saved { background: #27ae60; animation: save-flash 0.3s ease; }
+
+/* Columns */
+.columns-wrap {
+  flex: 1; overflow: auto;
+  display: flex; padding: 16px 12px; gap: 4px;
+  position: relative;
+  align-items: flex-start;
+}
+.day-column {
+  min-width: 295px; max-width: 295px; flex-shrink: 0;
+  display: flex; flex-direction: column;
+  position: relative;
+}
+.day-header {
+  text-align: center; margin-bottom: 10px; flex-shrink: 0;
+}
+.day-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 16px; border-radius: 8px;
+  color: #fff; font-size: 13px; font-weight: 600;
+}
+.day-badge .num { opacity: 0.7; font-size: 11px; font-weight: 400; }
+.day-badge.today { background: #3a6ee8; }
+.day-badge.past { background: #8e95a3; }
+.day-badge.future { background: #5a7bbf; }
+
+.task-list {
+  border-radius: 12px; padding: 10px 8px;
+  position: relative;
+}
+.task-list.today-col {
+  background: rgba(58,110,232,0.04);
+  border: 1.5px solid rgba(58,110,232,0.15);
+}
+.task-list.other-col {
+  background: rgba(255,255,255,0.25);
+  border: 1px solid rgba(224,228,234,0.5);
+}
+
+/* Task card */
+.task-card {
+  background: #fff; border-radius: 10px;
+  border: 1.5px solid #e0e4ea;
+  padding: 10px 12px; margin-bottom: 8px;
+  cursor: pointer; transition: all 0.12s;
+  position: relative;
+}
+.task-card:hover { border-color: #c0c8d8; }
+.task-card.selected { border: 2.5px solid #3a6ee8; box-shadow: 0 2px 12px rgba(58,110,232,0.15); }
+.task-card.blinking { animation: blink-alarm 0.6s infinite alternate; }
+
+/* Continuation indicator on card */
+.task-card.continuing {
+  border-left: 3px solid #3a6ee8;
+}
+.task-card.continuing-out {
+  border-right: 3px solid #3a6ee8;
+}
+
+.task-text {
+  font-size: 14px; line-height: 1.55; color: #1a1a2e;
+  white-space: pre-wrap; word-break: break-word;
+  margin-bottom: 8px; min-height: 21px;
+}
+.task-text.completed { color: #999; text-decoration: line-through; }
+
+.task-text-edit {
+  width: 100%; border: none; outline: none; resize: none;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 14px; line-height: 1.55; color: #1a1a2e;
+  background: transparent; overflow: hidden; min-height: 21px;
+  margin-bottom: 8px;
+}
+
+.controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+.check-btn {
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid #c8cdd6; background: transparent;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; transition: all 0.12s;
+}
+.check-btn.checked { border-color: #3a6ee8; background: #3a6ee8; }
+.check-btn.disabled { opacity: 0.5; cursor: default; }
+
+.ctrl-label { font-size: 11px; color: #8e95a3; }
+
+.alarm-btn {
+  width: 28px; height: 28px; background: transparent;
+  border: none; cursor: pointer; display: flex;
+  align-items: center; justify-content: center; flex-shrink: 0;
+}
+.alarm-btn.disabled { opacity: 0.5; cursor: default; }
+
+.alarm-select {
+  height: 28px; border-radius: 6px;
+  border: 1.5px solid #e0e4ea; font-size: 12px;
+  color: #1a1a2e; font-family: 'Noto Sans KR', sans-serif;
+  padding: 0 6px; background: #fafbfc; cursor: pointer; outline: none;
+}
+.alarm-select.placeholder { color: #aaa; }
+.alarm-label-static {
+  height: 28px; border-radius: 6px; border: 1.5px solid #e0e4ea;
+  font-size: 12px; color: #aaa; padding: 0 8px; background: #fafbfc;
+  display: inline-flex; align-items: center;
+  font-family: 'Noto Sans KR', sans-serif;
+}
+
+/* ── Arrow Overlay Layer ── */
+.arrow-overlay {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+.arrow-overlay svg {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  overflow: visible;
+}
+
+/* Arrow path styling */
+.arrow-overlay .arrow-path {
+  fill: none;
+  stroke: #3a6ee8;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.55;
+  filter: drop-shadow(0 1px 2px rgba(58,110,232,0.2));
+}
+.arrow-overlay .arrow-head {
+  fill: #3a6ee8;
+  opacity: 0.55;
+}
+.arrow-overlay .arrow-path.animated {
+  stroke-dasharray: 6 4;
+  animation: arrow-flow 0.8s linear infinite;
+}
+
+/* Empty add card */
+.add-card {
+  background: rgba(255,255,255,0.4); border-radius: 10px;
+  border: 1.5px dashed #d0d5de; padding: 12px;
+  min-height: 44px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.12s;
+}
+.add-card:hover { border-color: #3a6ee8; background: rgba(58,110,232,0.03); }
+.add-card span { font-size: 13px; color: #b0b7c3; user-select: none; }
+
+/* Continuation badge on card */
+.continuation-badge {
+  position: absolute;
+  top: -8px; left: 10px;
+  background: #3a6ee8;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 4px;
+  letter-spacing: 0.02em;
+  z-index: 2;
+}
+
+/* Delete button (circle with X) */
+.delete-btn {
+  position: absolute;
+  top: -9px; right: -9px;
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  border: 2px solid #555;
+  background: #fff;
+  color: #555;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 6;
+  line-height: 1;
+  padding: 0;
+  transition: all 0.15s;
+  font-family: 'Noto Sans KR', sans-serif;
+}
+.delete-btn:hover {
+  background: #333;
+  border-color: #333;
+  color: #fff;
+  transform: scale(1.1);
+}
+.delete-btn:active {
+  transform: scale(0.92);
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+      <rect width="28" height="28" rx="8" fill="#3a6ee8"/>
+      <path d="M8 14.5L12 18.5L20 10" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <h1>오늘할일관리</h1>
+    <span class="sub">BACKLOG</span>
+  </div>
+  <div class="header-right">
+    <button class="btn-icon" onclick="moveSelected(-1)" title="선택 항목 위로">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 3L3 9h10L8 3z" fill="#3a6ee8"/></svg>
+    </button>
+    <button class="btn-icon" onclick="moveSelected(1)" title="선택 항목 아래로">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 13L3 7h10L8 13z" fill="#3a6ee8"/></svg>
+    </button>
+    <div style="width:8px"></div>
+    <button class="btn-save" id="btnSave" onclick="saveData()">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M13 5L6 12L3 9" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span id="saveLabel">저장</span>
+    </button>
+  </div>
+</div>
+
+<div class="columns-wrap" id="columnsWrap">
+  <!-- Arrow overlay layer sits on top of all columns -->
+  <div class="arrow-overlay" id="arrowOverlay">
+    <svg id="arrowSvg"></svg>
+  </div>
+</div>
+
+<script>
+// ─── DATA ───
+const STORAGE_KEY = 'today-task-manager-data';
+const DAYS_KR = ['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
+
+let tasks = [];
+let selectedId = null;
+let editingId = null;
+let blinking = {};
+
+function dateToStr(d) {
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function getToday() { return dateToStr(new Date()); }
+function getDateNum(s) {
+  const d = new Date(s+'T00:00:00');
+  return String(d.getMonth()+1).padStart(2,'0') + '/' + String(d.getDate()).padStart(2,'0');
+}
+function getDayLabel(s, today) {
+  const d = new Date(s+'T00:00:00');
+  const name = DAYS_KR[d.getDay()];
+  return s === today ? 'Today - ' + name : name;
+}
+function getWeekDates(today) {
+  const base = new Date(today+'T00:00:00');
+  const dates = [];
+  for (let i = -1; i <= 6; i++) {
+    const d = new Date(base); d.setDate(d.getDate()+i);
+    dates.push(dateToStr(d));
+  }
+  return dates;
+}
+function generateTimeSlots() {
+  const s = [];
+  for (let h=0;h<24;h++) for (let m=0;m<60;m+=30)
+    s.push(String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'));
+  return s;
+}
+const TIME_SLOTS = generateTimeSlots();
+
+function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+function newTask(text, order, createdDate) {
+  return {
+    id: newId(), text: text||'', completed: false, completedDate: null,
+    createdDate: createdDate || getToday(),
+    alarms: {}, alarmTimes: {}, order: order||0
+  };
+}
+
+// ─── PERSISTENCE ───
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) { tasks = JSON.parse(raw); }
+  } catch(e) { console.log('No saved data.'); }
+}
+function saveData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    const btn = document.getElementById('btnSave');
+    const lbl = document.getElementById('saveLabel');
+    btn.classList.add('saved'); lbl.textContent = '저장완료!';
+    setTimeout(() => { btn.classList.remove('saved'); lbl.textContent = '저장'; }, 1200);
+  } catch(e) { alert('저장 실패: ' + e.message); }
+}
+
+// ─── TASK QUERIES ───
+function getTasksForDate(dateStr) {
+  const today = getToday();
+  return tasks.filter(t => {
+    if (!t.text) return false;
+    if (dateStr < t.createdDate) return false;
+    if (dateStr === t.createdDate) return true;
+    if (t.completed) return dateStr <= (t.completedDate || t.createdDate);
+    return true;
+  }).sort((a,b) => (a.order||0) - (b.order||0));
+}
+
+function taskContinuesFrom(task, dateStr) {
+  return dateStr > task.createdDate;
+}
+
+function taskContinuesTo(task, dateStr, allDates) {
+  // Does this task continue to the next date?
+  const idx = allDates.indexOf(dateStr);
+  if (idx < 0 || idx >= allDates.length - 1) return false;
+  const nextDate = allDates[idx + 1];
+  if (task.completed && (task.completedDate || task.createdDate) < nextDate) return false;
+  if (!task.completed && nextDate > task.createdDate) return true;
+  if (task.completed && nextDate <= (task.completedDate || task.createdDate) && nextDate > task.createdDate) return true;
+  return false;
+}
+
+// ─── ACTIONS ───
+function toggleComplete(id) {
+  const today = getToday();
+  const t = tasks.find(x => x.id === id);
+  if (!t) return;
+  t.completed = !t.completed;
+  t.completedDate = t.completed ? today : null;
+  render();
+}
+
+function toggleAlarm(id, dateStr) {
+  const t = tasks.find(x => x.id === id);
+  if (!t) return;
+  if (!t.alarms) t.alarms = {};
+  t.alarms[dateStr] = !t.alarms[dateStr];
+  render();
+}
+
+function setAlarmTime(id, dateStr, time) {
+  const t = tasks.find(x => x.id === id);
+  if (!t) return;
+  if (!t.alarmTimes) t.alarmTimes = {};
+  if (!t.alarms) t.alarms = {};
+  t.alarmTimes[dateStr] = time;
+  if (time) t.alarms[dateStr] = true;
+  render();
+}
+
+function selectTask(id) {
+  selectedId = id;
+  render();
+}
+
+function startEdit(id) {
+  editingId = id;
+  render();
+  setTimeout(() => {
+    const el = document.getElementById('edit-' + id);
+    if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); autoGrow(el); }
+  }, 30);
+}
+
+function finishEdit(id) {
+  const el = document.getElementById('edit-' + id);
+  if (!el) { editingId = null; render(); return; }
+  const val = el.value.trim();
+  const t = tasks.find(x => x.id === id);
+  if (t) {
+    if (val) { t.text = val; } else {
+      tasks = tasks.filter(x => x.id !== id);
+    }
+  }
+  editingId = null;
+  render();
+}
+
+function addTask(dateStr) {
+  const order = tasks.length;
+  const t = newTask('', order, dateStr);
+  tasks.push(t);
+  editingId = t.id;
+  selectedId = t.id;
+  render();
+  setTimeout(() => {
+    const el = document.getElementById('edit-' + t.id);
+    if (el) el.focus();
+  }, 30);
+}
+
+function moveSelected(dir) {
+  if (!selectedId) return;
+  const today = getToday();
+  const list = getTasksForDate(today);
+  const idx = list.findIndex(t => t.id === selectedId);
+  if (idx < 0) return;
+  const swapIdx = idx + dir;
+  if (swapIdx < 0 || swapIdx >= list.length) return;
+  const a = tasks.find(t => t.id === list[idx].id);
+  const b = tasks.find(t => t.id === list[swapIdx].id);
+  if (a && b) { const tmp = a.order; a.order = b.order; b.order = tmp; }
+  render();
+}
+
+function stopBlink(id, dateStr) {
+  delete blinking[id + '_' + dateStr];
+  render();
+}
+
+function deleteTask(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  if (selectedId === id) selectedId = null;
+  if (editingId === id) editingId = null;
+  render();
+}
+
+function autoGrow(el) {
+  el.style.height = 'auto';
+  el.style.height = el.scrollHeight + 'px';
+}
+
+// ─── ALARM CHECKER ───
+function checkAlarms() {
+  const today = getToday();
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  tasks.forEach(t => {
+    if (t.alarms && t.alarms[today] && t.alarmTimes && t.alarmTimes[today]) {
+      const parts = t.alarmTimes[today].split(':').map(Number);
+      const alarmMin = parts[0] * 60 + parts[1];
+      if (nowMin >= alarmMin && nowMin < alarmMin + 5) {
+        const key = t.id + '_' + today;
+        if (!blinking[key]) { blinking[key] = true; render(); }
+      }
+    }
+  });
+}
+
+// ─── DRAW ARROWS (overlay layer) ───
+function drawArrows() {
+  const today = getToday();
+  const dates = getWeekDates(today);
+  const wrap = document.getElementById('columnsWrap');
+  const svgEl = document.getElementById('arrowSvg');
+  if (!svgEl || !wrap) return;
+
+  const wrapRect = wrap.getBoundingClientRect();
+  const scrollLeft = wrap.scrollLeft;
+  const scrollTop = wrap.scrollTop;
+
+  let paths = '';
+
+  // For each task, find all consecutive date pairs where it continues
+  tasks.forEach(task => {
+    if (!task.text) return;
+
+    for (let i = 0; i < dates.length - 1; i++) {
+      const dateA = dates[i];
+      const dateB = dates[i + 1];
+
+      // Check if task exists on dateA
+      const tasksA = getTasksForDate(dateA);
+      const tasksB = getTasksForDate(dateB);
+
+      const inA = tasksA.find(t => t.id === task.id);
+      const inB = tasksB.find(t => t.id === task.id);
+
+      if (!inA || !inB) continue;
+      if (!taskContinuesFrom(task, dateB)) continue;
+
+      // Get card DOM elements
+      const cardA = document.getElementById('card-' + task.id + '-' + dateA);
+      const cardB = document.getElementById('card-' + task.id + '-' + dateB);
+
+      if (!cardA || !cardB) continue;
+
+      const rectA = cardA.getBoundingClientRect();
+      const rectB = cardB.getBoundingClientRect();
+
+      // Calculate positions relative to the wrap container + scroll offset
+      const x1 = rectA.right - wrapRect.left + scrollLeft;
+      const y1 = rectA.top + rectA.height / 2 - wrapRect.top + scrollTop;
+      const x2 = rectB.left - wrapRect.left + scrollLeft;
+      const y2 = rectB.top + rectB.height / 2 - wrapRect.top + scrollTop;
+
+      // Mid point for the curved path
+      const midX = (x1 + x2) / 2;
+
+      // Draw a smooth bezier curve from right edge of cardA to left edge of cardB
+      const path = `M ${x1} ${y1} C ${x1 + 20} ${y1}, ${x2 - 20} ${y2}, ${x2} ${y2}`;
+
+      paths += `<path class="arrow-path" d="${path}" />`;
+
+      // Arrowhead at destination
+      const arrowSize = 6;
+      const ax = x2;
+      const ay = y2;
+      paths += `<polygon class="arrow-head" points="${ax},${ay} ${ax - arrowSize * 1.5},${ay - arrowSize} ${ax - arrowSize * 1.5},${ay + arrowSize}" />`;
+    }
+  });
+
+  svgEl.innerHTML = paths;
+}
+
+// ─── RENDER ───
+function render() {
+  const today = getToday();
+  const dates = getWeekDates(today);
+  const wrap = document.getElementById('columnsWrap');
+
+  const scrollL = wrap.scrollLeft;
+  const scrollT = wrap.scrollTop;
+
+  // Keep the overlay element
+  let html = '<div class="arrow-overlay" id="arrowOverlay"><svg id="arrowSvg"></svg></div>';
+
+  dates.forEach((dateStr, ci) => {
+    const isToday = dateStr === today;
+    const isPast = dateStr < today;
+    const isFuture = dateStr > today;
+    const label = getDayLabel(dateStr, today);
+    const dateNum = getDateNum(dateStr);
+    const dateTasks = getTasksForDate(dateStr);
+    const badgeCls = isToday ? 'today' : isPast ? 'past' : 'future';
+    const listCls = isToday ? 'today-col' : 'other-col';
+
+    html += '<div class="day-column" id="col-' + dateStr + '">';
+    html += '<div class="day-header"><span class="day-badge ' + badgeCls + '">' + label + ' <span class="num">' + dateNum + '</span></span></div>';
+    html += '<div class="task-list ' + listCls + '" id="tasklist-' + dateStr + '">';
+
+    dateTasks.forEach(task => {
+      const continues = taskContinuesFrom(task, dateStr);
+      const continuesNext = taskContinuesTo(task, dateStr, dates);
+      const isSelected = selectedId === task.id;
+      const isEditing2 = editingId === task.id && isToday;
+      const isBlinking = !!blinking[task.id + '_' + dateStr];
+      const showStrike = task.completed && dateStr <= (task.completedDate || today);
+      const alarmOn = task.alarms && task.alarms[dateStr];
+      const alarmTime = (task.alarmTimes && task.alarmTimes[dateStr]) || '';
+
+      let cardCls = 'task-card';
+      if (isSelected) cardCls += ' selected';
+      if (isBlinking) cardCls += ' blinking';
+      if (continues) cardCls += ' continuing';
+      if (continuesNext) cardCls += ' continuing-out';
+
+      html += '<div class="' + cardCls + '" '
+        + 'id="card-' + task.id + '-' + dateStr + '" '
+        + 'onclick="event.stopPropagation();'
+        + (isBlinking ? 'stopBlink(\'' + task.id + '\',\'' + dateStr + '\');' : 'selectTask(\'' + task.id + '\');')
+        + '" ondblclick="event.stopPropagation();'
+        + (isToday ? 'startEdit(\'' + task.id + '\');' : '')
+        + '">';
+
+      // Delete button - on the task's created date column
+      if (dateStr === task.createdDate) {
+        html += '<button class="delete-btn" title="삭제" onclick="event.stopPropagation();deleteTask(\'' + task.id + '\')">&#x2715;</button>';
+      }
+
+      // Continuation badge
+      if (continues) {
+        const origDate = new Date(task.createdDate + 'T00:00:00');
+        const daysSince = Math.round((new Date(dateStr + 'T00:00:00') - origDate) / 86400000);
+        html += '<div class="continuation-badge">D+' + daysSince + '</div>';
+      }
+
+      // Text
+      if (isEditing2) {
+        html += '<textarea id="edit-' + task.id + '" class="task-text-edit" '
+          + 'onblur="finishEdit(\'' + task.id + '\')" '
+          + 'onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();this.blur();}" '
+          + 'oninput="autoGrow(this)">'
+          + escapeHtml(task.text) + '</textarea>';
+      } else {
+        html += '<div class="task-text' + (showStrike ? ' completed' : '') + '">' + escapeHtml(task.text) + '</div>';
+      }
+
+      // Controls
+      html += '<div class="controls">';
+
+      html += '<button class="check-btn' + (task.completed ? ' checked' : '') + (isToday ? '' : ' disabled') + '" '
+        + (isToday ? 'onclick="event.stopPropagation();toggleComplete(\'' + task.id + '\')"' : '')
+        + '>';
+      if (task.completed) {
+        html += '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7.5L5.5 10.5L11.5 3.5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      }
+      html += '</button>';
+      html += '<span class="ctrl-label">완료표시</span>';
+      html += '<div style="width:12px"></div>';
+
+      const starFill = alarmOn ? '#3a6ee8' : 'none';
+      const starStroke = alarmOn ? '#3a6ee8' : '#c8cdd6';
+      html += '<button class="alarm-btn' + (isToday ? '' : ' disabled') + '" '
+        + (isToday ? 'onclick="event.stopPropagation();toggleAlarm(\'' + task.id + '\',\'' + dateStr + '\')"' : '')
+        + '><svg width="20" height="20" viewBox="0 0 24 24" fill="' + starFill + '" stroke="' + starStroke + '" stroke-width="2">'
+        + '<polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg></button>';
+
+      if (isToday) {
+        html += '<select class="alarm-select' + (!alarmTime ? ' placeholder' : '') + '" '
+          + 'onclick="event.stopPropagation()" '
+          + 'onchange="event.stopPropagation();setAlarmTime(\'' + task.id + '\',\'' + dateStr + '\',this.value)">'
+          + '<option value=""' + (!alarmTime ? ' selected' : '') + '>알람시간</option>';
+        TIME_SLOTS.forEach(slot => {
+          html += '<option value="' + slot + '"' + (alarmTime === slot ? ' selected' : '') + '>' + slot + '</option>';
+        });
+        html += '</select>';
+      } else {
+        html += '<span class="alarm-label-static">알람시간</span>';
+      }
+
+      html += '</div>'; // controls
+      html += '</div>'; // task-card
+    });
+
+    if (isToday || isFuture) {
+      html += '<div class="add-card" ondblclick="event.stopPropagation();addTask(\'' + dateStr + '\')">';
+      const adding = editingId && tasks.find(t => t.id === editingId && t.createdDate === dateStr && !t.text);
+      if (adding) {
+        html += '<textarea id="edit-' + editingId + '" class="task-text-edit" style="margin:0;width:100%" '
+          + 'placeholder="할 일을 입력하세요..." '
+          + 'onblur="finishEdit(\'' + editingId + '\')" '
+          + 'onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();this.blur();}" '
+          + 'oninput="autoGrow(this)"></textarea>';
+      } else {
+        html += '<span>+ 더블클릭으로 추가</span>';
+      }
+      html += '</div>';
+    }
+
+    html += '</div>'; // task-list
+    html += '</div>'; // day-column
+  });
+
+  wrap.innerHTML = html;
+
+  // Restore scroll
+  wrap.scrollLeft = scrollL;
+  wrap.scrollTop = scrollT;
+
+  // Draw arrows after DOM is updated
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      drawArrows();
+    });
+  });
+}
+
+function escapeHtml(s) {
+  if (!s) return '';
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ─── INIT ───
+document.body.addEventListener('click', () => {
+  if (editingId) { finishEdit(editingId); }
+  selectedId = null;
+  render();
+});
+
+// Redraw arrows on scroll
+document.getElementById('columnsWrap').addEventListener('scroll', () => {
+  requestAnimationFrame(drawArrows);
+});
+
+// Redraw arrows on resize
+window.addEventListener('resize', () => {
+  requestAnimationFrame(drawArrows);
+});
+
+loadData();
+render();
+
+// Scroll to today
+setTimeout(() => {
+  const today = getToday();
+  const dates = getWeekDates(today);
+  const todayIdx = dates.indexOf(today);
+  const wrap = document.getElementById('columnsWrap');
+  if (wrap && todayIdx >= 0) {
+    wrap.scrollLeft = Math.max(0, (todayIdx - 1) * 299);
+  }
+  // Redraw arrows after scroll
+  setTimeout(drawArrows, 100);
+}, 50);
+
+setInterval(checkAlarms, 15000);
+checkAlarms();
+</script>
+</body>
+</html>
